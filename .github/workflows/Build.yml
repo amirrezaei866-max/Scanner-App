@@ -1,0 +1,42 @@
+name: Build
+on: push
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          python3 - <<'PY'
+          import os
+          lines = open("scanner.txt", encoding="utf-8").read().split("\n")
+          name = None
+          buf = []
+          def flush():
+              if name:
+                  os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
+                  open(name, "w", encoding="utf-8").write("\n".join(buf))
+                  print("wrote", name)
+          for ln in lines:
+              if ln.startswith("=== FILE: "):
+                  flush()
+                  name = ln[10:].strip()
+                  buf = []
+              elif name is not None:
+                  buf.append(ln)
+          flush()
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/debug/*.apk
